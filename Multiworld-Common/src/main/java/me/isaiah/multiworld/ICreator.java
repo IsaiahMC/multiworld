@@ -5,6 +5,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.levelgen.flat.FlatLayerInfo;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings;
 import net.minecraft.ChatFormatting;
@@ -58,7 +59,11 @@ public interface ICreator {
     default ChunkGenerator get_chunk_gen(MinecraftServer mc, String env) {
     	ChunkGenerator gen = null;
     	if (env.contains("NORMAL") || env.contains("DEFAULT")) {
-			gen = mc.getLevel(Level.OVERWORLD).getChunkSource().getGenerator(); // .withSeed(seed);
+			// Use a fresh vanilla overworld generator instead of the live
+			// overworld's generator, which may have been created with a
+			// different preset (e.g. FLAT). The new world's seed is passed
+			// separately to create_world(...), as with the other generators.
+			gen = WorldPresets.getNormalOverworld(mc.registryAccess()).generator();
 		}
 
 		if (env.contains("NETHER")) {
