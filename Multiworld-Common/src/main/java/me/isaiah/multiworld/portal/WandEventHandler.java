@@ -7,8 +7,10 @@ import java.util.HashMap;
 import java.util.UUID;
 
 import me.isaiah.multiworld.MultiworldMod;
+import me.isaiah.multiworld.perm.Perm;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -58,7 +60,15 @@ public class WandEventHandler {
 
     private static boolean isHoldingWand(Player player) {
         ItemStack held = player.getMainHandItem();
-        return held.getItem() == wand.getItem();
+        if (held.getItem() != wand.getItem()) {
+            return false;
+        }
+        // Only players with the wand permission may use a wooden axe as the wand;
+        // everyone else behaves exactly as if they were not holding a wand (#133).
+        if (!(player instanceof ServerPlayer)) {
+            return false;
+        }
+        return Perm.has((ServerPlayer) player, "multiworld.portal.wand");
     }
 
     private static void setPosition(Player player, BlockPos pos, int index) {
