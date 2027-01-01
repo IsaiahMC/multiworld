@@ -182,7 +182,7 @@ public class GameruleCommand implements Command, IGameruleCommand {
         */
 
 		Identifier id = w.dimension().identifier();
-        FileConfiguration config = Utils.getConfigOrNull(id);
+        FileConfiguration config = Utils.getOrCreateConfig(id);
         
         if (!config.is_set("gamerules")) {
         	config.set("gamerules", new ArrayList<String>());

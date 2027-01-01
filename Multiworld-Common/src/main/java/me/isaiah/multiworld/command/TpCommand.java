@@ -33,53 +33,24 @@ public class TpCommand implements Command {
 
         	String target = args[2];
         	plr = mc.getPlayerList().getPlayerByName(target);
+        	if (null == plr) {
+        		return 0;
+        	}
         }
 
         if (worlds.containsKey(arg1)) {
             ServerLevel w = worlds.get(arg1);
-            // BlockPos sp = multiworld_method_43126(w);
-            BlockPos sp = SpawnCommand.getSpawn(w);
+            BlockPos sp = SpawnCommand.resolveSpawnForTeleport(w, plr);
 
-			boolean isEnd = false;
-
-			try {
-				boolean is_the_end = MultiworldMod.get_world_creator().is_the_end(w);
-				if (is_the_end) {
-					isEnd = true;
-				}
-			} catch (NoSuchMethodError | Exception e) {
-			}
-			
-			String env = read_env_from_config(arg1, w.dimension().identifier());
-			if (null != env) {
-				if (env.equalsIgnoreCase("END")) {
-					isEnd = true;
-				}
-			}
-
-			if (isEnd) {
-				//ServerWorld.createEndSpawnPlatform(w);
-				method_29200_createEndSpawnPlatform(w);
-				sp = ServerLevel.END_SPAWN_POINT;
-			}
-			
-            if (null == sp) {
-                // Send Null Spawn Message
-                I18n.message(plr, I18n.NULL_SPAWN);
-                sp = new BlockPos(1, 40, 1);
-            }
-            // plr.sendMessage(text("Teleporting...", Formatting.GOLD), false);
-            
             // Send Teleporting Message
-            I18n.message(plr, I18n.TELEPORTING);
+            if (null != I18n.TELEPORTING) {
+                I18n.message(plr, I18n.TELEPORTING);
+            }
 
-            sp = findSafePos(w, sp);
+            plr.stopRiding();
+            plr.resetFallDistance();
+            MultiworldMod.get_world_creator().teleleport(plr, w, sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5);
 
-            // TeleportTarget target = new TeleportTarget(new Vec3d(sp.getX(), sp.getY(), sp.getZ()), new Vec3d(0, 0, 0), 0f, 0f);
-            // FabricDimensionInternals.changeDimension(plr, w, target);
-
-            MultiworldMod.get_world_creator().teleleport(plr, w, sp.getX(), sp.getY(), sp.getZ());
-            
             return 1;
         }
         return 1;
@@ -99,20 +70,62 @@ public class TpCommand implements Command {
         BlockPos.betweenClosed(i - 2, j, k - 2, i + 2, j, k + 2).forEach(pos -> world.setBlockAndUpdate(pos, Blocks.OBSIDIAN.defaultBlockState()));
     }
 
-    private static BlockPos findSafePos(ServerLevel w, BlockPos sp) {
-        BlockPos pos = sp;
-        while (w.getBlockState(pos) != Blocks.AIR.defaultBlockState()) {
-            pos = pos.offset(0, 1, 0);
+    public static BlockPos findSafePos(ServerLevel w, BlockPos sp) {
+        // Ensure destination chunk is loaded before inspecting blocks
+        w.getChunkAt(sp);
+
+        int minY = getMinY(w);
+        int maxY = minY + w.getHeight();
+
+        int startY = Math.max(minY + 1, Math.min(sp.getY(), maxY - 2));
+        BlockPos pos = new BlockPos(sp.getX(), startY, sp.getZ());
+
+        // Move upward if feet or head block is obstructed
+        while (pos.getY() < maxY - 1 && (isObstructed(w, pos) || isObstructed(w, pos.above()))) {
+            pos = pos.above();
         }
-        
-        BlockPos under = pos.offset(0, -2, 0);
-        
-        while (under.getY() > -60 && w.getBlockState(under) == Blocks.AIR.defaultBlockState()) {
-        	pos = pos.offset(0, -1, 0);
-        	under = pos.offset(0, -1, 0);
+
+        if (isObstructed(w, pos) || isObstructed(w, pos.above())) {
+            return sp;
         }
-        
+
+        // Already standing directly on a solid floor (supports 1-block-thick floors/bridges)
+        if (isSolidFloor(w, pos.below())) {
+            return pos;
+        }
+
+        // Scan downward for a solid dry floor, stopping before fluids or build minimum
+        BlockPos candidate = pos;
+        while (candidate.getY() > minY + 1 && !isSolidFloor(w, candidate.below())) {
+            BlockPos next = candidate.below();
+            if (isObstructed(w, next) || !w.getBlockState(next).getFluidState().isEmpty()) {
+                break;
+            }
+            candidate = next;
+        }
+
+        // Only move downward if a solid floor was found (avoids dropping into void/fluid)
+        if (isSolidFloor(w, candidate.below())) {
+            return candidate;
+        }
+
         return pos;
+    }
+
+    private static boolean isObstructed(ServerLevel w, BlockPos pos) {
+        return !w.getBlockState(pos).getCollisionShape(w, pos).isEmpty();
+    }
+
+    private static boolean isSolidFloor(ServerLevel w, BlockPos pos) {
+        return !w.getBlockState(pos).getCollisionShape(w, pos).isEmpty();
+    }
+
+    private static int getMinY(ServerLevel w) {
+        // #if mc2111 mc261 mc262 mc263
+        // return w.getMinY();
+        // #else
+        return w.getMinBuildHeight();
+        // #endif
     }
 	
 	// getSpawnPos
@@ -141,7 +154,7 @@ public class TpCommand implements Command {
         FileConfiguration config;
         try {
 			config = Utils.getConfigOrNull(id);
-			if (null == config) {
+			if (null == config || !config.is_set("environment")) {
 				return "NORMAL";
 			}
 			String env = config.getString("environment");
