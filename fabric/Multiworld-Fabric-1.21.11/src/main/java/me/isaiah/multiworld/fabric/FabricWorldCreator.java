@@ -166,7 +166,7 @@ public class FabricWorldCreator implements ICreator {
 
 	@Override
 	public boolean is_the_end(ServerLevel world) {
-		return world.dimensionTypeRegistration() == BuiltinDimensionTypes.END;
+		return world.dimensionTypeRegistration().is(BuiltinDimensionTypes.END);
 	}
 
 	@Override
@@ -184,12 +184,7 @@ public class FabricWorldCreator implements ICreator {
 
 	@Override
 	public void teleleport(ServerPlayer player, ServerLevel world, double x, double y, double z) {
-        TeleportTransition target = new TeleportTransition(world, new Vec3(x, y, z), new Vec3(0, 0, 0), 0f, 0f, TeleportTransition.DO_NOTHING);
-        
-        // FabricDimensionInternals.changeDimension(player, world, target);
-        
-        // Per https://fabricmc.net/2024/05/31/121.html
-        // for 1.21, FabricDimension API is replaced by teleportTo
+        TeleportTransition target = new TeleportTransition(world, new Vec3(x, y, z), Vec3.ZERO, player.getYRot(), player.getXRot(), TeleportTransition.PLACE_PORTAL_TICKET);
         player.teleport(target);
 	}
 	

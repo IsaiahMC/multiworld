@@ -39,20 +39,7 @@ public class Util {
      * 
      */
     public static FileConfiguration get_config(Level w) throws IOException {
-        File cf = new File(get_platform_config_dir(), "multiworld"); 
-        cf.mkdirs();
-
-        File worlds = new File(cf, "worlds");
-        worlds.mkdirs();
-
-        Identifier id = w.dimension().identifier();
-        File namespace = new File(worlds, id.getNamespace());
-        namespace.mkdirs();
-
-        File wc = new File(namespace, id.getPath() + ".yml");
-        wc.createNewFile();
-        FileConfiguration config = new FileConfiguration(wc);
-        return config;
+        return get_config(w.dimension().identifier());
     }
     
     
@@ -60,16 +47,7 @@ public class Util {
      * 
      */
     public static FileConfiguration get_config(Identifier id) throws IOException {
-        File cf = new File(get_platform_config_dir(), "multiworld"); 
-        cf.mkdirs();
-
-        File worlds = new File(cf, "worlds");
-        worlds.mkdirs();
-
-        File namespace = new File(worlds, id.getNamespace());
-        namespace.mkdirs();
-
-        File wc = new File(namespace, id.getPath() + ".yml");
+        File wc = get_config_file(id);
         wc.createNewFile();
         FileConfiguration config = new FileConfiguration(wc);
         return config;
@@ -89,6 +67,10 @@ public class Util {
         namespace.mkdirs();
 
         File wc = new File(namespace, id.getPath() + ".yml");
+        File parent = wc.getParentFile();
+        if (null != parent) {
+            parent.mkdirs();
+        }
         return wc;
     }
     

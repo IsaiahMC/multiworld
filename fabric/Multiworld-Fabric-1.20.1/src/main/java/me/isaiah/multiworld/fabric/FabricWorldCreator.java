@@ -76,7 +76,7 @@ public class FabricWorldCreator implements ICreator {
 
 	@Override
 	public boolean is_the_end(ServerLevel world) {
-		return world.dimensionTypeId() == BuiltinDimensionTypes.END;
+		return BuiltinDimensionTypes.END.equals(world.dimensionTypeId());
 	}
 
 	@Override
@@ -92,7 +92,12 @@ public class FabricWorldCreator implements ICreator {
 	
 	@Override
 	public void teleleport(ServerPlayer player, ServerLevel world, double x, double y, double z) {
-        PortalInfo target = new PortalInfo(new Vec3(x, y, z), new Vec3(0, 0, 0), 0f, 0f);
+        if (player.level() == world) {
+            player.stopRiding();
+            player.teleportTo(x, y, z);
+            return;
+        }
+        PortalInfo target = new PortalInfo(new Vec3(x, y, z), new Vec3(0, 0, 0), player.getYRot(), player.getXRot());
         FabricDimensionInternals.changeDimension(player, world, target);
 	}
 	

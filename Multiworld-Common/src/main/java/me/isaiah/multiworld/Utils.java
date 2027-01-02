@@ -30,6 +30,11 @@ public class Utils {
 	public static final String WORLD_YML_NAME = "multiworld-world.yml";
 	
 	public static Identifier getEnvironment(MinecraftServer server, Identifier id) {
+    	// Not on Minecraft worlds!
+    	if (id.getNamespace().equalsIgnoreCase("minecraft")) {
+    		return null;
+    	}
+
     	try {
 			FileConfiguration config = getConfigOrNull(id);
 			
@@ -52,11 +57,6 @@ public class Utils {
 			e.printStackTrace();
 			return null;
 		}
-
-    	// Not on Minecraft worlds!
-    	if (id.getNamespace().contains("minecraft")) {
-    		return null;
-    	}
     	
     	return null;
     }
@@ -194,52 +194,57 @@ public class Utils {
     public static <T> T getConfigValue(Identifier id, String key, T defaul) {
     	try {
 			FileConfiguration config = getConfigOrNull(id);
+			if (null == config || !config.is_set(key)) {
+				return defaul;
+			}
 			return config.getOrDefault(key, defaul);
 		} catch (IOException e) {
 			e.printStackTrace();
-			return null;
+			return defaul;
 		}
     }
     
     /**
-     * 
+     * Returns the existing world configuration for {@code id}, or {@code null} if none exists.
+     * Custom dimensions first check {@code <world-dir>/multiworld-world.yml} and fall back to
+     * {@code config/multiworld/worlds/<namespace>/<path>.yml}; vanilla {@code minecraft:*}
+     * dimensions only check {@code config/multiworld/worlds/minecraft/<path>.yml} so
+     * {@link #searchForWorlds()} never treats them as custom runtime worlds.
      */
     public static FileConfiguration getConfigOrNull(Identifier id) throws IOException {
-        File cf = new File(me.isaiah.multiworld.command.Util.get_platform_config_dir(), "multiworld"); 
+        File cf = new File(me.isaiah.multiworld.command.Util.get_platform_config_dir(), "multiworld");
         File worlds = new File(cf, "worlds");
         File namespace = new File(worlds, id.getNamespace());
-        
-        // Not Us.
-        if (id.getNamespace().equalsIgnoreCase("minecraft")) {
-        	return null;
-        }
-        
-        cf.mkdirs();
-        
-        Optional<WorldFolderMode> mode = Utils.getFolderMode(id);
-        
-        Path pDir = Utils.getWorldDirectory(id);
-    	Path pYml = pDir.resolve(WORLD_YML_NAME);
-    	
-    	if (pYml.toFile().exists()) {
-    		FileConfiguration config = new FileConfiguration(pYml.toFile());
-            return config;
-    	}
-    	
-    	File wc = new File(namespace, id.getPath() + ".yml");
-        if (!wc.exists()) {
-        	
-        	// pDir.toFile().mkdirs();
-        	// pYml.toFile().createNewFile();
-        	
-        	return null;
+
+        if (!id.getNamespace().equalsIgnoreCase("minecraft")) {
+            cf.mkdirs();
+
+            Path pDir = Utils.getWorldDirectory(id);
+            Path pYml = pDir.resolve(WORLD_YML_NAME);
+
+            if (pYml.toFile().exists()) {
+                return new FileConfiguration(pYml.toFile());
+            }
         }
 
-        worlds.mkdirs();
-        namespace.mkdirs();
-        wc.createNewFile();
-        FileConfiguration config = new FileConfiguration(wc);
-        return config;
+        File wc = new File(namespace, id.getPath() + ".yml");
+        if (!wc.exists()) {
+            return null;
+        }
+
+        return new FileConfiguration(wc);
+    }
+
+    /**
+     * Returns the existing world configuration for {@code id}, or creates
+     * {@code config/multiworld/worlds/<namespace>/<path>.yml} if none exists yet.
+     */
+    public static FileConfiguration getOrCreateConfig(Identifier id) throws IOException {
+        FileConfiguration config = getConfigOrNull(id);
+        if (null != config) {
+            return config;
+        }
+        return Util.get_config(id);
     }
     
     /**
